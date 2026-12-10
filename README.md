@@ -1058,7 +1058,8 @@ __curl(
         return strlen($chunk);
     },
     ssl_verify: false, // verify ssl certificate
-    prepare_only: false // return a prepared request for __curl_parallel
+    prepare_only: false, // return a prepared request for __curl_parallel
+    log_file: null // optional local text file; appends one UTC ISO 8601 timestamp per execution attempt
 )
 __curl('https://httpbin.org/anything') // {"status": 200, "result": { "method": "GET", ... }, "headers": [ ... ], "url": "..."}
 __curl('https://httpbin.org/anything', ['foo' => 'bar'], 'POST') //  {"status": 200, "result": { "method": "POST", "data": {"foo": "bar"}, ... }, "headers": [ ... ], "url": "..."}
@@ -1072,14 +1073,15 @@ __curl('https://vielhuber.de/wp-login.php', ['log' => 'username', 'pwd', 'passwo
 __curl('https://vielhuber.de/wp-admin/options.php', null, 'GET', null, true)
 // you can also hijack the current browser session if logged in
 __curl('https://vielhuber.de/wp-admin/options.php', null, 'GET', null, false, false, 60, null, $_COOKIE)
-// fire off parallel requests
+// fire off parallel requests (preparation itself does not log; logging failures are ignored)
 __curl_parallel([
     __curl(
         url: 'https://httpbin.org/anything',
         data: ['foo' => 'bar'],
         method: 'POST',
         headers: ['X-Request' => 'first'],
-        prepare_only: true
+        prepare_only: true,
+        log_file: '/path/to/requests.log'
     ),
     __curl(
         url: 'https://example.com/api',

@@ -1250,7 +1250,8 @@ if (!function_exists('__curl')) {
         $proxy = null,
         $stream_callback = null,
         $ssl_verify = false,
-        $prepare_only = false
+        $prepare_only = false,
+        ?string $log_file = null
     ) {
         return \vielhuber\stringhelper\__::curl(
             $url,
@@ -1266,7 +1267,8 @@ if (!function_exists('__curl')) {
             $proxy,
             $stream_callback,
             $ssl_verify,
-            $prepare_only
+            $prepare_only,
+            $log_file
         );
     }
 }

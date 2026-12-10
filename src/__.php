@@ -5342,7 +5342,8 @@ class __
         $proxy = null,
         $stream_callback = null,
         $ssl_verify = false,
-        $prepare_only = false
+        $prepare_only = false,
+        ?string $log_file = null
     ) {
         // guess method based on data
         if ($method === null) {
@@ -5531,9 +5532,13 @@ class __
                 'return_transfer' => $stream_callback === null || !is_callable($stream_callback)
             ];
             $prepared_request->headers = &$headers;
+            if ($log_file !== null) {
+                $prepared_request->log_file = $log_file;
+            }
             return $prepared_request;
         }
 
+        self::logCurlAttempt($log_file);
         $result = curl_exec($curl);
 
         $curl_status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
@@ -5560,6 +5565,23 @@ class __
         ];
     }
 
+    private static function logCurlAttempt(?string $log_file): void
+    {
+        if ($log_file === null || $log_file === '') {
+            return;
+        }
+
+        // callers may convert file warnings into exceptions
+        set_error_handler(static fn(): bool => true, E_WARNING);
+        try {
+            file_put_contents($log_file, gmdate(DATE_ATOM) . PHP_EOL, FILE_APPEND | LOCK_EX);
+        } catch (\ValueError) {
+            return;
+        } finally {
+            restore_error_handler();
+        }
+    }
+
     public static function curl_parallel(array $requests): array
     {
         if ($requests === []) {
@@ -5570,6 +5592,7 @@ class __
         $curl_share = null;
         $cookie_curl = null;
         $prepared_requests = [];
+        $log_files = [];
         $responses = [];
         foreach ($requests as $response_key => $prepared_request) {
             if ($prepared_request->enable_cookies === true) {
@@ -5591,12 +5614,20 @@ class __
                 }
             }
 
-            curl_multi_add_handle($multi_curl, $prepared_request->handle);
+            if (
+                curl_multi_add_handle($multi_curl, $prepared_request->handle) === CURLM_OK &&
+                isset($prepared_request->log_file)
+            ) {
+                $log_files[] = $prepared_request->log_file;
+            }
             $prepared_request->key = $response_key;
             $prepared_requests[] = $prepared_request;
             $responses[$response_key] = null;
         }
 
+        foreach ($log_files as $log_file) {
+            self::logCurlAttempt($log_file);
+        }
         do {
             $multi_status = curl_multi_exec($multi_curl, $running);
             if ($running > 0 && curl_multi_select($multi_curl, 1.0) === -1) {
