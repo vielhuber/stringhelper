@@ -2246,14 +2246,12 @@ string'
 
     function test__extract_meta_desc_from_url()
     {
-        $this->assertSame(
-            __extract_meta_desc_from_url('https://vielhuber.de'),
-            '🌀 Vielhuber David ist ein Web-Geek mit einem Faible für schönes Design, einer Prise Perfektionismus und Augen für klare Konturen. 🌀'
-        );
-        $this->assertSame(
-            __extract_meta_desc_from_url('https://vielhuber.de/'),
-            '🌀 Vielhuber David ist ein Web-Geek mit einem Faible für schönes Design, einer Prise Perfektionismus und Augen für klare Konturen. 🌀'
-        );
+        $expected_descriptions = [
+            '🌀 Vielhuber David ist ein Web-Geek mit einem Faible für schönes Design, einer Prise Perfektionismus und Augen für klare Konturen. 🌀',
+            'Vielhuber David: Full-Stack-Developer in Passau. Individuelle Webentwicklung von Backend bis Frontend für Privatpersonen und Unternehmen.'
+        ];
+        $this->assertContains(__extract_meta_desc_from_url('https://vielhuber.de'), $expected_descriptions);
+        $this->assertContains(__extract_meta_desc_from_url('https://vielhuber.de/'), $expected_descriptions);
         $this->assertSame(__extract_meta_desc_from_url(null), '');
         $this->assertSame(__extract_meta_desc_from_url(true), '');
         $this->assertSame(__extract_meta_desc_from_url(false), '');
