@@ -1526,24 +1526,75 @@ foo_10_bar_10_baz_12_gnarr_13_gnaz
         $response = __curl('https://vielhuber.de');
         $this->assertTrue(strpos($response->result, '<html') !== false);
 
-        $response = __curl('https://self-signed.badssl.com/');
-        $this->assertSame(200, $response->status);
-        $response = __curl(
-            'https://self-signed.badssl.com/',
-            null,
-            null,
-            null,
-            false,
-            true,
-            60,
-            null,
-            null,
-            true,
-            null,
-            null,
-            true
-        );
-        $this->assertSame(0, $response->status);
+        // The certificate verification test must not depend on an external endpoint.
+        $certificateFile = tempnam(sys_get_temp_dir(), prefix: 'stringhelper-tls-');
+        $this->assertIsString($certificateFile);
+        $serverProcess = null;
+        try {
+            $privateKey = openssl_pkey_new(['private_key_bits' => 2048]);
+            $certificateRequest = openssl_csr_new(['commonName' => 'localhost'], $privateKey, [
+                'digest_alg' => 'sha256'
+            ]);
+            $certificate = openssl_csr_sign(
+                $certificateRequest,
+                ca_certificate: null,
+                private_key: $privateKey,
+                days: 1,
+                options: ['digest_alg' => 'sha256']
+            );
+            $this->assertTrue(openssl_x509_export($certificate, $certificatePem));
+            $this->assertTrue(openssl_pkey_export($privateKey, $privateKeyPem));
+            $this->assertNotFalse(file_put_contents($certificateFile, $certificatePem . $privateKeyPem));
+
+            $serverCode = <<<'PHP'
+            $server = stream_socket_server(
+                'tls://127.0.0.1:0',
+                context: stream_context_create(['ssl' => ['local_cert' => $argv[1], 'verify_peer' => false]])
+            );
+            if ($server === false) {
+                exit(1);
+            }
+            echo 'https://localhost:' . substr(strrchr(stream_socket_get_name($server, false), ':'), 1) . '/', PHP_EOL;
+            fflush(STDOUT);
+            for ($attempt = 0; $attempt < 2; $attempt++) {
+                $connection = stream_socket_accept($server, 5);
+                if ($connection === false) {
+                    continue;
+                }
+                stream_set_timeout($connection, 5);
+                while (($line = fgets($connection)) !== false && trim($line) !== '') {
+                }
+                fwrite($connection, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK");
+                fclose($connection);
+            }
+            fclose($server);
+            PHP;
+            $serverProcess = proc_open(
+                [PHP_BINARY, '-r', $serverCode, $certificateFile],
+                [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+                $pipes
+            );
+            $this->assertIsResource($serverProcess);
+            stream_set_timeout($pipes[1], seconds: 5);
+            $address = fgets($pipes[1]);
+            $this->assertIsString($address);
+            $url = trim($address);
+
+            $response = __curl(url: $url, timeout: 5, ssl_verify: true);
+            $this->assertSame(0, $response->status);
+            $response = __curl(url: $url, timeout: 5);
+            $this->assertSame(200, $response->status);
+            $this->assertSame('OK', $response->result);
+        } finally {
+            if (is_resource($serverProcess)) {
+                proc_terminate($serverProcess);
+                foreach ($pipes as $pipe) {
+                    fclose($pipe);
+                }
+                proc_close($serverProcess);
+            }
+            unlink($certificateFile);
+        }
 
         $response = __curl($this->httpbin . '/basic-auth/foo/bar');
         $this->assertSame($response->status, 401);
