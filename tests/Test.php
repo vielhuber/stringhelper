@@ -1077,7 +1077,8 @@ house'
                     '<a>VanillaJS</a> is since <a>ES6</a> virtually equal to the veteran <a>jQuery</a> in all areas and is now far superior.',
                     'Since <a>ES6</a><a>, VanillaJS</a> has been on a par with the veteran <a>jQuery</a> in virtually all areas and is now far superior.',
                     'Since <a>ES6</a>, <a>VanillaJS</a> has been on a par with <a>the veteran jQuery</a> in virtually all areas and is now far superior.',
-                    'Since <a>ES6</a>, <a>VanillaJS</a> has been on a par with the veteran <a>jQuery</a> in virtually all areas and is now far superior.'
+                    'Since <a>ES6</a>, <a>VanillaJS</a> has been on a par with the veteran <a>jQuery</a> in virtually all areas and is now far superior.',
+                    'Since <a>ES6</a>, <a>VanillaJS</a> has been on par with the original <a>jQuery</a> in almost all areas and is now far superior.'
                 ]
             );
 
@@ -1096,7 +1097,8 @@ house'
                     'Since <a p="2">ES6</a><a p="1">, VanillaJS</a> has been on a par with the veteran <a p="3">jQuery</a> in virtually all areas and is now far superior.',
                     'Since <a p="2">ES6</a>, <a p="1">VanillaJS</a> has been on a par with <a p="3">the veteran jQuery</a> in virtually all areas and is now far superior.',
                     'Since <a p="2">ES6</a>, <a p="1">VanillaJS</a> has been on a par with the veteran <a p="3">jQuery</a> in virtually all areas and is now far superior.',
-                    'Since the release of <a p="2">ES6</a>, <a p="1">VanillaJS</a> has been on par with the long-standing <a p="3">jQuery</a> in virtually every area and is now far superior to it.'
+                    'Since the release of <a p="2">ES6</a>, <a p="1">VanillaJS</a> has been on par with the long-standing <a p="3">jQuery</a> in virtually every area and is now far superior to it.',
+                    'Since <a p="2">ES6</a>, <a p="1">VanillaJS</a> has been on par with the original <a p="3">jQuery</a> in almost all areas and is now far superior.'
                 ]
             );
         }
