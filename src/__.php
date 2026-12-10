@@ -5343,7 +5343,8 @@ class __
         $stream_callback = null,
         $ssl_verify = false,
         $prepare_only = false,
-        ?string $log_file = null
+        ?string $log_file = null,
+        ?string $log_context = null
     ) {
         // guess method based on data
         if ($method === null) {
@@ -5489,20 +5490,28 @@ class __
         } else {
             curl_setopt($curl, CURLOPT_HTTPHEADER, self::nx($curl_headers) ? false : $curl_headers);
         }
+        $effective_method = 'GET';
         if ($method == 'GET') {
             curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'GET');
         }
         if ($method == 'DELETE') {
             curl_setopt($curl, CURLOPT_CUSTOMREQUEST, 'DELETE');
+            $effective_method = 'DELETE';
         }
         if ($method == 'POST' || $method === 'PUT') {
             if ($send_as_json === true) {
                 curl_setopt($curl, CURLOPT_CUSTOMREQUEST, $method);
+                $effective_method = (string) $method;
             } elseif ($method === 'POST') {
                 curl_setopt($curl, CURLOPT_POST, 1);
+                $effective_method = 'POST';
             }
             if (self::x($data)) {
                 curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
+                if ($send_as_json !== true) {
+                    // CURLOPT_POSTFIELDS implies POST without a custom method.
+                    $effective_method = 'POST';
+                }
             }
         }
         if ($enable_cookies === true && $prepare_only === false) {
@@ -5525,6 +5534,14 @@ class __
             return $len;
         });
 
+        $log_metadata = null;
+        if ($prepare_only === true || self::getCurlLogFile() !== null) {
+            $log_metadata = self::curlLogMetadata(
+                (string) curl_getinfo($curl, CURLINFO_EFFECTIVE_URL),
+                $effective_method,
+                $log_context
+            );
+        }
         if ($prepare_only === true) {
             $prepared_request = (object) [
                 'handle' => $curl,
@@ -5535,10 +5552,11 @@ class __
             if ($log_file !== null) {
                 $prepared_request->log_file = $log_file;
             }
+            $prepared_request->log_metadata = $log_metadata;
             return $prepared_request;
         }
 
-        self::logCurlAttempt($log_file);
+        self::logCurlAttempt($log_file, $log_metadata);
         $result = curl_exec($curl);
 
         $curl_status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
@@ -5565,17 +5583,75 @@ class __
         ];
     }
 
-    private static function logCurlAttempt(?string $log_file): void
+    public static function curl_set_log_file(?string $path): void
     {
-        if ($log_file === null || $log_file === '') {
+        $GLOBALS['stringhelper-curl-log-file'] = $path === '' ? null : $path;
+    }
+
+    private static function getCurlLogFile(): ?string
+    {
+        $path = $GLOBALS['stringhelper-curl-log-file'] ?? null;
+        return is_string($path) && $path !== '' ? $path : null;
+    }
+
+    public static function curl_log_request(string $url, string $method, ?string $context = null): void
+    {
+        if (self::getCurlLogFile() === null) {
             return;
+        }
+        self::logCurlAttempt(null, self::curlLogMetadata($url, $method, $context));
+    }
+
+    private static function curlLogMetadata(string $url, string $method, ?string $context): array
+    {
+        return self::sanitizeCurlLogMetadata(parse_url($url, PHP_URL_HOST), $method, $context);
+    }
+
+    private static function sanitizeCurlLogMetadata(mixed $host, mixed $method, mixed $context): array
+    {
+        if (is_string($host) && str_starts_with($host, '[') && str_ends_with($host, ']')) {
+            $ipv6 = substr($host, offset: 1, length: -1);
+            $host = filter_var($ipv6, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? $ipv6 : null;
+        }
+        $host =
+            is_string($host) &&
+            (filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false ||
+                filter_var($host, FILTER_VALIDATE_IP) !== false)
+                ? strtolower($host)
+                : null;
+        $method = is_string($method) ? strtoupper($method) : null;
+        return [
+            'host' => $host,
+            'method' => $method !== null && preg_match('/\A[A-Z][A-Z0-9_-]*\z/', $method) === 1 ? $method : null,
+            'context' => is_string($context) && preg_match('/\A[A-Za-z0-9._-]+\z/', $context) === 1 ? $context : null
+        ];
+    }
+
+    private static function logCurlAttempt(?string $log_file, ?array $metadata = null): void
+    {
+        $global_log_file = self::getCurlLogFile();
+        $path = $global_log_file ?? $log_file;
+        if ($path === null || $path === '') {
+            return;
+        }
+        $line = gmdate(DATE_ATOM);
+        if ($global_log_file !== null) {
+            $metadata = self::sanitizeCurlLogMetadata(
+                $metadata['host'] ?? null,
+                $metadata['method'] ?? null,
+                $metadata['context'] ?? null
+            );
+            $line = json_encode(['ts' => $line] + $metadata);
+            if ($line === false) {
+                return;
+            }
         }
 
         // callers may convert file warnings into exceptions
         set_error_handler(static fn(): bool => true, E_WARNING);
         try {
-            file_put_contents($log_file, gmdate(DATE_ATOM) . PHP_EOL, FILE_APPEND | LOCK_EX);
-        } catch (\ValueError) {
+            file_put_contents($path, $line . PHP_EOL, FILE_APPEND | LOCK_EX);
+        } catch (\Throwable) {
             return;
         } finally {
             restore_error_handler();
@@ -5592,8 +5668,9 @@ class __
         $curl_share = null;
         $cookie_curl = null;
         $prepared_requests = [];
-        $log_files = [];
+        $log_requests = [];
         $responses = [];
+        $global_logging = self::getCurlLogFile() !== null;
         foreach ($requests as $response_key => $prepared_request) {
             if ($prepared_request->enable_cookies === true) {
                 if ($curl_share === null) {
@@ -5616,17 +5693,27 @@ class __
 
             if (
                 curl_multi_add_handle($multi_curl, $prepared_request->handle) === CURLM_OK &&
-                isset($prepared_request->log_file)
+                ($global_logging || isset($prepared_request->log_file))
             ) {
-                $log_files[] = $prepared_request->log_file;
+                $log_requests[] = $prepared_request;
             }
             $prepared_request->key = $response_key;
             $prepared_requests[] = $prepared_request;
             $responses[$response_key] = null;
         }
 
-        foreach ($log_files as $log_file) {
-            self::logCurlAttempt($log_file);
+        foreach ($log_requests as $prepared_request) {
+            $log_metadata = $global_logging ? $prepared_request->log_metadata ?? null : null;
+            if ($global_logging && !is_array($log_metadata)) {
+                $log_metadata = self::curlLogMetadata(
+                    (string) curl_getinfo($prepared_request->handle, CURLINFO_EFFECTIVE_URL),
+                    defined('CURLINFO_EFFECTIVE_METHOD')
+                        ? (string) curl_getinfo($prepared_request->handle, CURLINFO_EFFECTIVE_METHOD)
+                        : '',
+                    null
+                );
+            }
+            self::logCurlAttempt($prepared_request->log_file ?? null, $log_metadata);
         }
         do {
             $multi_status = curl_multi_exec($multi_curl, $running);

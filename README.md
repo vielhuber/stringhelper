@@ -1059,7 +1059,8 @@ __curl(
     },
     ssl_verify: false, // verify ssl certificate
     prepare_only: false, // return a prepared request for __curl_parallel
-    log_file: null // optional local text file; appends one UTC ISO 8601 timestamp per execution attempt
+    log_file: null, // optional local text file; one UTC ISO 8601 timestamp per attempt when global logging is disabled
+    log_context: null // optional non-sensitive identifier for global JSON Lines logging
 )
 __curl('https://httpbin.org/anything') // {"status": 200, "result": { "method": "GET", ... }, "headers": [ ... ], "url": "..."}
 __curl('https://httpbin.org/anything', ['foo' => 'bar'], 'POST') //  {"status": 200, "result": { "method": "POST", "data": {"foo": "bar"}, ... }, "headers": [ ... ], "url": "..."}
@@ -1091,6 +1092,13 @@ __curl_parallel([
         prepare_only: true
     )
 ])
+
+// logging
+__curl_set_log_file('/path/to/requests.jsonl')
+__curl(url: 'https://example.com/api', log_context: 'project1')
+__curl_parallel([ __curl(url: 'https://example.com/api', prepare_only: true, log_context: 'project2') ])
+__curl_log_request('https://example.com/api', 'GET', 'native')
+__curl_set_log_file(null)
 
 // mime type
 __get_mime_type('foo.png') // image/png

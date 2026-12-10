@@ -1251,7 +1251,8 @@ if (!function_exists('__curl')) {
         $stream_callback = null,
         $ssl_verify = false,
         $prepare_only = false,
-        ?string $log_file = null
+        ?string $log_file = null,
+        ?string $log_context = null
     ) {
         return \vielhuber\stringhelper\__::curl(
             $url,
@@ -1268,7 +1269,8 @@ if (!function_exists('__curl')) {
             $stream_callback,
             $ssl_verify,
             $prepare_only,
-            $log_file
+            $log_file,
+            $log_context
         );
     }
 }
@@ -1277,6 +1279,20 @@ if (!function_exists('__curl_parallel')) {
     function __curl_parallel(array $requests): array
     {
         return \vielhuber\stringhelper\__::curl_parallel($requests);
+    }
+}
+
+if (!function_exists('__curl_set_log_file')) {
+    function __curl_set_log_file(?string $path): void
+    {
+        \vielhuber\stringhelper\__::curl_set_log_file($path);
+    }
+}
+
+if (!function_exists('__curl_log_request')) {
+    function __curl_log_request(string $url, string $method, ?string $context = null): void
+    {
+        \vielhuber\stringhelper\__::curl_log_request($url, $method, $context);
     }
 }
 
