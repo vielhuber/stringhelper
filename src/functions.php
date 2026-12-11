@@ -1289,13 +1289,6 @@ if (!function_exists('__curl_set_log_file')) {
     }
 }
 
-if (!function_exists('__curl_log_request')) {
-    function __curl_log_request(string $url, string $method, ?string $context = null): void
-    {
-        \vielhuber\stringhelper\__::curl_log_request($url, $method, $context);
-    }
-}
-
 if (!function_exists('__has_basic_auth')) {
     function __has_basic_auth($url)
     {

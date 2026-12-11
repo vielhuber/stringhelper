@@ -1097,7 +1097,6 @@ __curl_parallel([
 __curl_set_log_file('/path/to/requests.jsonl')
 __curl(url: 'https://example.com/api', log_context: 'project1')
 __curl_parallel([ __curl(url: 'https://example.com/api', prepare_only: true, log_context: 'project2') ])
-__curl_log_request('https://example.com/api', 'GET', 'native')
 __curl_set_log_file(null)
 
 // mime type
