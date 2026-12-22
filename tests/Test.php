@@ -1227,8 +1227,9 @@ house'
 
         try {
             __translate_deepl('Sein oder Nichtsein; das ist hier die Frage.', 'de', 'en', 'WRONG_KEY!');
-        } catch (\Throwable $t) {
-            $this->assertSame(strpos($t->getMessage(), 'Forbidden') !== false, true);
+            $this->fail('DeepL accepted an invalid API key.');
+        } catch (\ExtendedException $exception) {
+            $this->assertSame(403, __exception_message($exception)->status);
         }
 
         if (isset($_SERVER['PROXY'])) {
