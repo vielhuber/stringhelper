@@ -1,5 +1,4 @@
 /.idea/
-/composer.lock
 /vendor/
 /tests/assets/input.jpg
 /tests/assets/output.jpg
@@ -12,4 +11,3 @@
 /.phpunit.result.cache
 /.phpunit.cache
 /node_modules/
-/package-lock.json
